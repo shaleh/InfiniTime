@@ -1,5 +1,6 @@
 #include "displayapp/screens/WatchFaceBinaryBCD.h"
 
+#include <components/alarm/AlarmController.h>
 #include <displayapp/InfiniTimeTheme.h>
 #include <lvgl/lvgl.h>
 #include <cstdio>
@@ -18,29 +19,33 @@ using namespace Pinetime::Applications::Screens;
 WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController,
                                        const Controllers::Battery& batteryController,
                                        const Controllers::Ble& bleController,
+                                       const Controllers::AlarmController& alarmController,
                                        Controllers::NotificationManager& notificationManager,
                                        Controllers::Settings& settingsController,
                                        Controllers::HeartRateController& heartRateController,
                                        Controllers::MotionController& motionController,
                                        bool show_seconds)
   : doShowSeconds(show_seconds),
+    hourPoints{},
+    minutePoints{},
+    secondPoints{},
     dateTimeController {dateTimeController},
     notificationManager {notificationManager},
     settingsController {settingsController},
     heartRateController {heartRateController},
     motionController {motionController},
-    statusIcons(batteryController, bleController) {
-
+    statusIcons(batteryController, bleController, alarmController)
+ {
   statusIcons.Create();
 
   notificationIcon = lv_label_create(lv_scr_act(), nullptr);
-  lv_obj_set_style_local_text_color(notificationIcon, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, Colors::green);
+  lv_obj_set_style_local_text_color(notificationIcon, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_LABEL_COLOR);
   lv_label_set_text_static(notificationIcon, NotificationIcon::GetIcon(false));
   lv_obj_align(notificationIcon, nullptr, LV_ALIGN_IN_TOP_LEFT, 0, 0);
 
   lableDate = lv_label_create(lv_scr_act(), nullptr);
   lv_obj_align(lableDate, lv_scr_act(), LV_ALIGN_CENTER, 0, 70);
-  lv_obj_set_style_local_text_color(lableDate, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, Colors::deepOrange);
+  lv_obj_set_style_local_text_color(lableDate, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_DATE_LABEL_COLOR);
 
   constexpr lv_coord_t pointSize = 28;
   lv_coord_t widthSpacer;
@@ -49,11 +54,11 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
 
   if (doShowSeconds) {
     widthSpacer = 8;
-    innerSpacing = (lv_coord_t) ((LV_HOR_RES - (pointSize * 6 + widthSpacer * 2)) / 7);
+    innerSpacing = (lv_coord_t) ((LV_HOR_RES - (pointSize * (SECONDS_BITS - 1) + widthSpacer * 2)) / SECONDS_BITS);
     outerSpacing = (lv_coord_t) (innerSpacing * 2);
   } else {
-    widthSpacer = 42;
-    innerSpacing = (lv_coord_t) ((LV_HOR_RES - (pointSize * 4 + widthSpacer * 2)) / 6);
+    widthSpacer = pointSize + (pointSize / 2);
+    innerSpacing = (lv_coord_t) ((LV_HOR_RES - (pointSize * (HOURS_BITS - 2) + widthSpacer * 2)) / HOURS_BITS);
     outerSpacing = (lv_coord_t) (innerSpacing * 4);
   }
 
@@ -67,7 +72,7 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
     if (2 > i) {
       hourPoints[i] = lv_obj_create(lv_scr_act(), nullptr);
 
-      lv_obj_set_style_local_bg_color(hourPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+      lv_obj_set_style_local_bg_color(hourPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
       lv_obj_set_style_local_radius(hourPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
       lv_obj_set_size(hourPoints[i], pointSize, pointSize);
       lv_obj_set_pos(hourPoints[i], widthSpacer, currentY);
@@ -75,7 +80,7 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
     // Low
     hourPoints[i + 2] = lv_obj_create(lv_scr_act(), nullptr);
 
-    lv_obj_set_style_local_bg_color(hourPoints[i + 2], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+    lv_obj_set_style_local_bg_color(hourPoints[i + 2], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
     lv_obj_set_style_local_radius(hourPoints[i + 2], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
     lv_obj_set_size(hourPoints[i + 2], pointSize, pointSize);
     lv_obj_set_pos(hourPoints[i + 2], (lv_coord_t) (widthSpacer + pointSize + innerSpacing), currentY);
@@ -84,14 +89,14 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
     // High
     if (3 > i) {
       minutePoints[i] = lv_obj_create(lv_scr_act(), nullptr);
-      lv_obj_set_style_local_bg_color(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+      lv_obj_set_style_local_bg_color(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
       lv_obj_set_style_local_radius(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
       lv_obj_set_size(minutePoints[i], pointSize, pointSize);
       lv_obj_set_pos(minutePoints[i], (lv_coord_t) (widthSpacer + (pointSize * 2) + innerSpacing + outerSpacing), currentY);
     }
     // Low
     minutePoints[i + 3] = lv_obj_create(lv_scr_act(), nullptr);
-    lv_obj_set_style_local_bg_color(minutePoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+    lv_obj_set_style_local_bg_color(minutePoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
     lv_obj_set_style_local_radius(minutePoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
     lv_obj_set_size(minutePoints[i + 3], pointSize, pointSize);
     lv_obj_set_pos(minutePoints[i + 3], (lv_coord_t) (widthSpacer + (pointSize * 3) + (innerSpacing * 2) + outerSpacing), currentY);
@@ -100,14 +105,14 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
       // High
       if (3 > i) {
         secondPoints[i] = lv_obj_create(lv_scr_act(), nullptr);
-        lv_obj_set_style_local_bg_color(secondPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+        lv_obj_set_style_local_bg_color(secondPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
         lv_obj_set_style_local_radius(secondPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
         lv_obj_set_size(secondPoints[i], pointSize, pointSize);
         lv_obj_set_pos(secondPoints[i], (lv_coord_t) (widthSpacer + (pointSize * 4) + (innerSpacing * 2) + (outerSpacing * 2)), currentY);
       }
       // Low
       secondPoints[i + 3] = lv_obj_create(lv_scr_act(), nullptr);
-      lv_obj_set_style_local_bg_color(secondPoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+      lv_obj_set_style_local_bg_color(secondPoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
       lv_obj_set_style_local_radius(secondPoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, LV_RADIUS_CIRCLE);
       lv_obj_set_size(secondPoints[i + 3], pointSize, pointSize);
       lv_obj_set_pos(secondPoints[i + 3], (lv_coord_t) (widthSpacer + (pointSize * 5) + (innerSpacing * 3) + (outerSpacing * 2)), currentY);
@@ -117,19 +122,19 @@ WatchFaceBinaryBCD::WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController
   constexpr lv_coord_t tflSpacing = 4;
   constexpr auto tflHeight = (lv_coord_t) ((pointSize / 2) - tflSpacing);
 
-  const lv_coord_t labelAMpmX = widthSpacer + 1;
+  const auto labelAMpmX = static_cast<lv_coord_t>(widthSpacer + 1);
   constexpr auto labelAMy = (lv_coord_t) (bottomY - offsetY - 4);
 
   labelAM = lv_label_create(lv_scr_act(), nullptr);
   lv_label_set_text_static(labelAM, "AM");
   lv_obj_set_pos(labelAM, labelAMpmX, labelAMy);
-  lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+  lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
   lv_obj_set_size(labelAM, pointSize, tflHeight);
 
   labelPM = lv_label_create(lv_scr_act(), nullptr);
   lv_label_set_text_static(labelPM, "PM");
   lv_obj_set_pos(labelPM, labelAMpmX, labelAMy + tflHeight + tflSpacing);
-  lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+  lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
   lv_obj_set_size(labelPM, pointSize, tflHeight);
 
   const auto is12HourModeSet = settingsController.GetClockType() == Controllers::Settings::ClockType::H12;
@@ -184,14 +189,14 @@ void WatchFaceBinaryBCD::Refresh() {
         if (hours != 12) {
           hours -= 12;
         }
-        lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
-        lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_ON_COLOR);
+        lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
+        lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_ON_COLOR);
       } else {
         if (0 == hours) {
           hours = 12;
         }
-        lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_ON_COLOR);
-        lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_OFF_COLOR);
+        lv_obj_set_style_local_text_color(labelAM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_ON_COLOR);
+        lv_obj_set_style_local_text_color(labelPM, LV_LABEL_PART_MAIN, LV_STATE_DEFAULT, BINARY_FACE_OFF_COLOR);
       }
     }
 
@@ -205,11 +210,11 @@ void WatchFaceBinaryBCD::Refresh() {
       const auto ones = hours % 10;
 
       // tens
-      lv_obj_set_style_local_bg_color(hourPoints[0], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, ((tens & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
-      lv_obj_set_style_local_bg_color(hourPoints[1], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> 1) & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
+      lv_obj_set_style_local_bg_color(hourPoints[0], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, ((tens & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
+      lv_obj_set_style_local_bg_color(hourPoints[1], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> 1) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
       // ones
-      for (auto i = 0; i < 4; i++) {
-        lv_obj_set_style_local_bg_color(hourPoints[i + 2], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((ones >> i) & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
+      for (auto i = 2; i < HOURS_BITS; i++) {
+        lv_obj_set_style_local_bg_color(hourPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((ones >> (i-2)) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
       }
     }
 
@@ -219,11 +224,11 @@ void WatchFaceBinaryBCD::Refresh() {
       const auto tens = minutes / 10;
       const auto ones = minutes % 10;
   
-      for (auto i = 0; i < 4; i++) {
-        if (i < 3) {
-          lv_obj_set_style_local_bg_color(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> i) & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
-        }
-        lv_obj_set_style_local_bg_color(minutePoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, ((ones >> i & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
+      for (auto i = 0; i < 3; i++) {
+        lv_obj_set_style_local_bg_color(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> i) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
+      }
+      for (auto i = 3; i < SECONDS_BITS; i++) {
+        lv_obj_set_style_local_bg_color(minutePoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, ((ones >> (i-3) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
       }
     }
 
@@ -232,10 +237,10 @@ void WatchFaceBinaryBCD::Refresh() {
       const auto tens = seconds / 10;
       const auto ones = seconds % 10;
       for (auto i = 0; i < 4; i++) {
-        if (i < 3) {
-          lv_obj_set_style_local_bg_color(secondPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> i) & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
-        }
-        lv_obj_set_style_local_bg_color(secondPoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((ones >> i) & 0b1) != 0) ? BINARY_ON_COLOR : BINARY_OFF_COLOR);
+        lv_obj_set_style_local_bg_color(secondPoints[i], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((tens >> i) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
+      }
+      for (auto i = 0; i < 4; i++) {
+        lv_obj_set_style_local_bg_color(secondPoints[i + 3], LV_BTN_PART_MAIN, LV_STATE_DEFAULT, (((ones >> i) & 1) != 0) ? BINARY_FACE_ON_COLOR : BINARY_FACE_OFF_COLOR);
       }
     }
 

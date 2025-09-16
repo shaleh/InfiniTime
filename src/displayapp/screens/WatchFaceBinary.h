@@ -1,6 +1,7 @@
 #pragma once
 
 #include <arduinoFFT/src/types.h>
+#include <components/alarm/AlarmController.h>
 #include <lvgl/src/lv_core/lv_obj.h>
 #include <chrono>
 #include <cstdint>
@@ -16,6 +17,7 @@ namespace Pinetime {
     class Settings;
     class Battery;
     class Ble;
+    class AlarmController;
     class DateTime;
     class NotificationManager;
     class HeartRateController;
@@ -30,11 +32,13 @@ namespace Pinetime {
         WatchFaceBinary(Controllers::DateTime& dateTimeController,
                         const Controllers::Battery& batteryController,
                         const Controllers::Ble& bleController,
+                         const Controllers::AlarmController& alarmController,
                         Controllers::NotificationManager& notificationManager,
                         Controllers::Settings& settingsController,
                         Controllers::HeartRateController& heartRateController,
                         Controllers::MotionController& motionController,
                         bool show_seconds);
+        WatchFaceBinary& operator=(const WatchFaceBinary&) = delete;
         ~WatchFaceBinary() override;
 
         void Refresh() override;
@@ -58,17 +62,16 @@ namespace Pinetime {
         lv_obj_t* stepValue;
         lv_obj_t* notificationIcon;
 
-        lv_obj_t* lableDate;
+        lv_obj_t* labelDate;
         lv_obj_t* labelAM;
         lv_obj_t* labelPM;
 
         static constexpr auto HOURS_BITS = 5;
         static constexpr auto MINUTES_BITS = 6;
-        static constexpr auto SECONDS_BITS = 6;
 
-        lv_obj_t* hourPoints[5];
-        lv_obj_t* minutePoints[6];
-        lv_obj_t* secondPoints[6];
+        lv_obj_t* hourPoints[HOURS_BITS];
+        lv_obj_t* minutePoints[MINUTES_BITS];
+        lv_obj_t* secondPoints[MINUTES_BITS];
 
         Controllers::DateTime& dateTimeController;
         Controllers::NotificationManager& notificationManager;
@@ -90,6 +93,7 @@ namespace Pinetime {
         return new Screens::WatchFaceBinary(controllers.dateTimeController,
                                             controllers.batteryController,
                                             controllers.bleController,
+                                            controllers.alarmController,
                                             controllers.notificationManager,
                                             controllers.settingsController,
                                             controllers.heartRateController,
@@ -111,6 +115,7 @@ namespace Pinetime {
         return new Screens::WatchFaceBinary(controllers.dateTimeController,
                                             controllers.batteryController,
                                             controllers.bleController,
+                                            controllers.alarmController,
                                             controllers.notificationManager,
                                             controllers.settingsController,
                                             controllers.heartRateController,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <components/alarm/AlarmController.h>
 #include <lvgl/src/lv_core/lv_obj.h>
 #include <chrono>
 #include <cstdint>
@@ -14,6 +15,7 @@ namespace Pinetime {
     class Settings;
     class Battery;
     class Ble;
+    class AlarmController;
     class NotificationManager;
     class HeartRateController;
     class MotionController;
@@ -27,6 +29,7 @@ namespace Pinetime {
         WatchFaceBinaryBCD(Controllers::DateTime& dateTimeController,
                            const Controllers::Battery& batteryController,
                            const Controllers::Ble& bleController,
+                           const Controllers::AlarmController& alarmController,
                            Controllers::NotificationManager& notificationManager,
                            Controllers::Settings& settingsController,
                            Controllers::HeartRateController& heartRateController,
@@ -86,6 +89,7 @@ namespace Pinetime {
         return new Screens::WatchFaceBinaryBCD(controllers.dateTimeController,
                                                controllers.batteryController,
                                                controllers.bleController,
+                                               controllers.alarmController,
                                                controllers.notificationManager,
                                                controllers.settingsController,
                                                controllers.heartRateController,
@@ -107,6 +111,7 @@ namespace Pinetime {
         return new Screens::WatchFaceBinaryBCD(controllers.dateTimeController,
                                                controllers.batteryController,
                                                controllers.bleController,
+                                               controllers.alarmController,
                                                controllers.notificationManager,
                                                controllers.settingsController,
                                                controllers.heartRateController,
