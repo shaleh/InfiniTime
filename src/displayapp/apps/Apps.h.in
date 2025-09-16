@@ -26,6 +26,7 @@ namespace Pinetime {
       StopWatch,
       Metronome,
       Motion,
+      Calculator,
       Steps,
       Dice,
       Weather,
@@ -42,6 +43,7 @@ namespace Pinetime {
       SettingChimes,
       SettingShakeThreshold,
       SettingBluetooth,
+      SettingOTA,
       Error
     };
 
@@ -56,6 +58,7 @@ namespace Pinetime {
       BinaryWithSeconds,
       BinaryBCD,
       BinaryBCDWithSeconds,
+      PrideFlag,
     };
 
     template <Apps>
